@@ -497,6 +497,24 @@ class AnecdoteConnection(Helper):
         self.schedule = schedule
 
     @staticmethod
+    def pass_through(source_configuration: dict, passed_through: Mapping[str, Any]) -> None:
+        """Add to a source's configuration the settings enable() was given beyond the ones it names.
+
+        A connector's new plain setting then needs no change here: the caller sends it under the name
+        the connector's spec gives it. A setting given as None is left out, so the spec's own default
+        applies (a null would override it); False and 0 are values and pass.
+
+        Renames and built objects stay in each enable(). A key it built is never overwritten: the call
+        is refused instead. Nothing is checked against the spec here: which settings a source type may
+        get is the caller's to decide.
+        """
+        given = {key: value for key, value in passed_through.items() if value is not None}
+        built = sorted(set(given) & set(source_configuration))
+        if built:
+            raise ValueError(f"settings enable() builds itself, not passed through: {', '.join(built)}")
+        source_configuration.update(given)
+
+    @staticmethod
     def __transform_name(name: str) -> str:
         return name.lower().replace(' ', '-').replace('\t', '-') \
             .replace('\n', '-').replace('\r', '-').replace('_', '-')
@@ -648,7 +666,7 @@ class AnecdoteSurveys(AnecdoteConnection):
 
     def enable(
             self, workspace_id: str, customer_name: str, ind: int, project_id: int, admin_psk: str,
-            base_url: str = 'https://api.anecdoteai.com', start_date: Optional[str] = None
+            base_url: str = 'https://api.anecdoteai.com', start_date: Optional[str] = None, **passed_through: Any
     ) -> Tuple[Optional[requests.Response], Optional[Mapping[str, Any]]]:
         if start_date is None:
             start_date = (datetime.today() - timedelta(days=6)).strftime('%Y-%m-%d')
@@ -671,6 +689,7 @@ class AnecdoteSurveys(AnecdoteConnection):
             }
         }
 
+        self.pass_through(source_configuration, passed_through)
         return self.connect(workspace_id, customer_name, ind, source_configuration, streams_configuration)
 
     def disable(self, workspace_id: str, customer_name: str, ind: int) -> \
@@ -698,7 +717,7 @@ class ApifyFacebookPosts(AnecdoteConnection):
     def enable(
             self, workspace_id: str, customer_name: str, ind: int,
             apify_token: str, start_urls: List[str],
-            start_date: Optional[str] = None
+            start_date: Optional[str] = None, **passed_through: Any
     ) -> Tuple[Optional[requests.Response], Optional[Mapping[str, Any]]]:
         if start_date is None:
             start_date = (datetime.today() - timedelta(days=6)).strftime('%Y-%m-%d')
@@ -716,6 +735,7 @@ class ApifyFacebookPosts(AnecdoteConnection):
             }
         }
 
+        self.pass_through(source_configuration, passed_through)
         return self.connect(workspace_id, customer_name, ind, source_configuration, streams_configuration)
 
     def disable(self, workspace_id: str, customer_name: str, ind: int) -> \
@@ -747,7 +767,7 @@ class ApifyInstagramPosts(AnecdoteConnection):
             posts_limit: Optional[int] = None, max_comments_per_post: Optional[int] = None,
             backfill_comments_limit: Optional[int] = None, comment_fetch_safety: Optional[str] = None,
             post_lookback_days: Optional[int] = None, include_nested_comments: Optional[bool] = None,
-            include_reels_feed: Optional[bool] = None
+            include_reels_feed: Optional[bool] = None, **passed_through: Any
     ) -> Tuple[Optional[requests.Response], Optional[Mapping[str, Any]]]:
         if start_date is None:
             start_date = (datetime.today() - timedelta(days=6)).strftime('%Y-%m-%d')
@@ -780,6 +800,7 @@ class ApifyInstagramPosts(AnecdoteConnection):
             }
         }
 
+        self.pass_through(source_configuration, passed_through)
         return self.connect(workspace_id, customer_name, ind, source_configuration, streams_configuration)
 
     def disable(self, workspace_id: str, customer_name: str, ind: int) -> \
@@ -806,7 +827,7 @@ class ApifyTwitterMentions(AnecdoteConnection):
 
     def enable(
             self, workspace_id: str, customer_name: str, ind: int, apify_token: str, mentions: List[str],
-            start_date: Optional[str] = None
+            start_date: Optional[str] = None, **passed_through: Any
     ) -> Tuple[Optional[requests.Response], Optional[Mapping[str, Any]]]:
         if start_date is None:
             start_date = (datetime.today() - timedelta(days=6)).strftime('%Y-%m-%d')
@@ -824,6 +845,7 @@ class ApifyTwitterMentions(AnecdoteConnection):
             }
         }
 
+        self.pass_through(source_configuration, passed_through)
         return self.connect(workspace_id, customer_name, ind, source_configuration, streams_configuration)
 
     def disable(self, workspace_id: str, customer_name: str, ind: int) -> \
@@ -853,7 +875,7 @@ class AppStoreAMP(AnecdoteConnection):
             self, workspace_id: str, customer_name: str, ind: int, app_name: str, app_id: str,
             countries: Optional[Mapping[str, Any]] = None, start_date: Optional[str] = None,
             timeout_milliseconds: Optional[int] = None, max_reviews_per_request: Optional[int] = None,
-            proxy_config: Optional[Mapping[str, Any]] = None, country: Optional[str] = None
+            proxy_config: Optional[Mapping[str, Any]] = None, country: Optional[str] = None, **passed_through: Any
     ) -> Tuple[Optional[requests.Response], Optional[Mapping[str, Any]]]:
         if countries is None:
             countries = {'type': 'all'}
@@ -893,6 +915,7 @@ class AppStoreAMP(AnecdoteConnection):
             }
             source_configuration['zyte_api_key'] = proxy_config['zyte_api_key']
 
+        self.pass_through(source_configuration, passed_through)
         return self.connect(workspace_id, customer_name, ind, source_configuration, streams_configuration)
 
     def disable(self, workspace_id: str, customer_name: str, ind: int) -> \
@@ -923,7 +946,7 @@ class AppStoreRSS(AnecdoteConnection):
             countries: Optional[Mapping[str, Any]] = None, start_date: Optional[str] = None,
             timeout_milliseconds: Optional[int] = None,
             proxy_config: Optional[Mapping[str, Any]] = None, country: Optional[str] = None,
-            lookback_days: Optional[int] = None, empty_feed_retries: Optional[int] = None
+            lookback_days: Optional[int] = None, empty_feed_retries: Optional[int] = None, **passed_through: Any
     ) -> Tuple[Optional[requests.Response], Optional[Mapping[str, Any]]]:
         if countries is None:
             countries = {'type': 'all'}
@@ -962,6 +985,7 @@ class AppStoreRSS(AnecdoteConnection):
             }
             source_configuration['zyte_api_key'] = proxy_config['zyte_api_key']
 
+        self.pass_through(source_configuration, passed_through)
         return self.connect(workspace_id, customer_name, ind, source_configuration, streams_configuration)
 
     def disable(self, workspace_id: str, customer_name: str, ind: int) -> \
@@ -995,7 +1019,7 @@ class BookingReviews(AnecdoteConnection):
             start_date: Optional[str] = None, max_reviews_per_hotel: Optional[int] = None,
             review_scores: Optional[List[str]] = None, sort_reviews_by: Optional[str] = None,
             lookback_days: Optional[int] = None, urls_per_run: Optional[int] = None,
-            parallel_runs: Optional[int] = None
+            parallel_runs: Optional[int] = None, **passed_through: Any
     ) -> Tuple[Optional[requests.Response], Optional[Mapping[str, Any]]]:
         if start_date is None:
             start_date = '2022-01-01'
@@ -1024,6 +1048,7 @@ class BookingReviews(AnecdoteConnection):
                 'destinationSyncMode': 'append',
             }
         }
+        self.pass_through(source_configuration, passed_through)
         return self.connect(workspace_id, customer_name, ind, source_configuration, streams_configuration)
 
     def disable(self, workspace_id: str, customer_name: str, ind: int) -> \
@@ -1051,7 +1076,7 @@ class Delighted(AnecdoteConnection):
 
     def enable(
             self, workspace_id: str, customer_name: str, ind: int, delighted_api_key: str,
-            start_date: Optional[str] = None
+            start_date: Optional[str] = None, **passed_through: Any
     ) -> Tuple[Optional[requests.Response], Optional[Mapping[str, Any]]]:
         if start_date is None:
             start_date = '2024-06-01T00:00:00Z'
@@ -1069,6 +1094,7 @@ class Delighted(AnecdoteConnection):
                 'destinationSyncMode': 'append',
             }
         }
+        self.pass_through(source_configuration, passed_through)
         return self.connect(workspace_id, customer_name, ind, source_configuration, streams_configuration)
 
     def disable(self, workspace_id: str, customer_name: str, ind: int) -> \
@@ -1096,7 +1122,7 @@ class Discord(AnecdoteConnection):
 
     def enable(
             self, workspace_id: str, customer_name: str, ind: int, channels: List[str], token: str,
-            start_date: Optional[str] = None, lookback_days: Optional[int] = None
+            start_date: Optional[str] = None, lookback_days: Optional[int] = None, **passed_through: Any
     ) -> Tuple[Optional[requests.Response], Optional[Mapping[str, Any]]]:
         if start_date is None:
             start_date = '2022-01-01'
@@ -1116,6 +1142,7 @@ class Discord(AnecdoteConnection):
                 'destinationSyncMode': 'append',
             }
         }
+        self.pass_through(source_configuration, passed_through)
         return self.connect(workspace_id, customer_name, ind, source_configuration, streams_configuration)
 
     def disable(self, workspace_id: str, customer_name: str, ind: int) -> \
@@ -1143,7 +1170,7 @@ class Freshdesk(AnecdoteConnection):
 
     def enable(
             self, workspace_id: str, customer_name: str, ind: int, domain: str, api_key: str,
-            start_date: Optional[str] = None, requests_per_minute: int = 50
+            start_date: Optional[str] = None, requests_per_minute: int = 50, **passed_through: Any
     ) -> Tuple[Optional[requests.Response], Optional[Mapping[str, Any]]]:
         if start_date is None:
             start_date = '2022-01-01'
@@ -1186,6 +1213,7 @@ class Freshdesk(AnecdoteConnection):
             }
         }
 
+        self.pass_through(source_configuration, passed_through)
         return self.connect(workspace_id, customer_name, ind, source_configuration, streams_configuration)
 
     def disable(self, workspace_id: str, customer_name: str, ind: int) -> \
@@ -1213,7 +1241,7 @@ class G2Reviews(AnecdoteConnection):
 
     def enable(
             self, workspace_id: str, customer_name: str, ind: int, keywords: List[str], apify_token: str,
-            start_date: Optional[str] = None
+            start_date: Optional[str] = None, **passed_through: Any
     ) -> Tuple[Optional[requests.Response], Optional[Mapping[str, Any]]]:
         if start_date is None:
             start_date = '2022-01-01'
@@ -1230,6 +1258,7 @@ class G2Reviews(AnecdoteConnection):
                 'destinationSyncMode': 'append',
             }
         }
+        self.pass_through(source_configuration, passed_through)
         return self.connect(workspace_id, customer_name, ind, source_configuration, streams_configuration)
 
     def disable(self, workspace_id: str, customer_name: str, ind: int) -> \
@@ -1396,7 +1425,7 @@ class GoogleMapsReviews(AnecdoteConnection):
             self, workspace_id: str, customer_name: str, ind: int, urls: List[str], apify_token: str,
             start_date: Optional[str] = None, max_reviews: Optional[int] = None,
             include_reviewer_details: Optional[bool] = None,
-            reviewer_max_per_sync: Optional[int] = None, reviewer_max_items: Optional[int] = None
+            reviewer_max_per_sync: Optional[int] = None, reviewer_max_items: Optional[int] = None, **passed_through: Any
     ) -> Tuple[Optional[requests.Response], Optional[Mapping[str, Any]]]:
         if start_date is None:
             start_date = '2022-01-01'
@@ -1424,6 +1453,7 @@ class GoogleMapsReviews(AnecdoteConnection):
                 'destinationSyncMode': 'append',
             }
         }
+        self.pass_through(source_configuration, passed_through)
         return self.connect(workspace_id, customer_name, ind, source_configuration, streams_configuration)
 
     def disable(self, workspace_id: str, customer_name: str, ind: int) -> \
@@ -1453,7 +1483,7 @@ class GooglePlayScraper(AnecdoteConnection):
             self, workspace_id: str, customer_name: str, ind: int, app_id: str,
             languages: Optional[Mapping[str, Any]] = None, start_date: Optional[str] = None, country: str = 'US',
             timeout_milliseconds: Optional[int] = None, max_reviews_per_request: Optional[int] = None,
-            proxy_config: Optional[Mapping[str, Any]] = None, lookback_days: Optional[int] = None
+            proxy_config: Optional[Mapping[str, Any]] = None, lookback_days: Optional[int] = None, **passed_through: Any
     ) -> Tuple[Optional[requests.Response], Optional[Mapping[str, Any]]]:
         if languages is None:
             languages = {'type': 'all'}
@@ -1489,6 +1519,7 @@ class GooglePlayScraper(AnecdoteConnection):
                 }
             }
             source_configuration['zyte_api_key'] = proxy_config['zyte_api_key']
+        self.pass_through(source_configuration, passed_through)
         return self.connect(workspace_id, customer_name, ind, source_configuration, streams_configuration)
 
     def disable(self, workspace_id: str, customer_name: str, ind: int) -> \
@@ -1519,7 +1550,7 @@ class Gorgias(AnecdoteConnection):
             start_date: Optional[str] = None,
             timeout_milliseconds: Optional[int] = None,
             refresh_token: Optional[str] = None, client_id: Optional[str] = None,
-            client_secret: Optional[str] = None, username: Optional[str] = None
+            client_secret: Optional[str] = None, username: Optional[str] = None, **passed_through: Any
     ) -> Tuple[Optional[requests.Response], Optional[Mapping[str, Any]]]:
         if start_date is None:
             start_date = '2022-01-01'
@@ -1548,6 +1579,7 @@ class Gorgias(AnecdoteConnection):
                 'destinationSyncMode': 'append',
             }
         }
+        self.pass_through(source_configuration, passed_through)
         return self.connect(workspace_id, customer_name, ind, source_configuration, streams_configuration)
 
     def disable(self, workspace_id: str, customer_name: str, ind: int) -> \
@@ -1575,7 +1607,7 @@ class HubSpot(AnecdoteConnection):
 
     def enable(
             self, workspace_id: str, customer_name: str, ind: int, access_token: str,
-            start_date: Optional[str] = None,
+            start_date: Optional[str] = None, **passed_through: Any
     ) -> Tuple[Optional[requests.Response], Optional[Mapping[str, Any]]]:
         if start_date is None:
             start_date = '2022-01-01'
@@ -1592,6 +1624,7 @@ class HubSpot(AnecdoteConnection):
                 'destinationSyncMode': 'append',
             }
         }
+        self.pass_through(source_configuration, passed_through)
         return self.connect(workspace_id, customer_name, ind, source_configuration, streams_configuration)
 
     def disable(self, workspace_id: str, customer_name: str, ind: int) -> \
@@ -1619,7 +1652,7 @@ class Intercom(AnecdoteConnection):
 
     def enable(
             self, workspace_id: str, customer_name: str, ind: int, access_token: str,
-            start_date: Optional[str] = None
+            start_date: Optional[str] = None, **passed_through: Any
     ) -> Tuple[Optional[requests.Response], Optional[Mapping[str, Any]]]:
         if start_date is None:
             start_date = '2022-01-01'
@@ -1644,6 +1677,7 @@ class Intercom(AnecdoteConnection):
             },
         }
 
+        self.pass_through(source_configuration, passed_through)
         return self.connect(workspace_id, customer_name, ind, source_configuration, streams_configuration)
 
     def disable(self, workspace_id: str, customer_name: str, ind: int) -> \
@@ -1671,7 +1705,7 @@ class IntercomThread(AnecdoteConnection):
 
     def enable(
             self, workspace_id: str, customer_name: str, ind: int, access_token: str,
-            start_date: Optional[str] = None, batch_size: Optional[int] = None
+            start_date: Optional[str] = None, batch_size: Optional[int] = None, **passed_through: Any
     ) -> Tuple[Optional[requests.Response], Optional[Mapping[str, Any]]]:
         if start_date is None:
             start_date = '2022-01-01'
@@ -1695,6 +1729,7 @@ class IntercomThread(AnecdoteConnection):
             }
         }
 
+        self.pass_through(source_configuration, passed_through)
         return self.connect(workspace_id, customer_name, ind, source_configuration, streams_configuration)
 
     def disable(self, workspace_id: str, customer_name: str, ind: int) -> \
@@ -1737,7 +1772,7 @@ class IntercomConversations(AnecdoteConnection):
     def enable(
             self, workspace_id: str, customer_name: str, ind: int, access_token: str,
             start_date: Optional[str] = None, excluded_names: Optional[List[str]] = None, 
-            excluded_emails: Optional[List[str]] = None
+            excluded_emails: Optional[List[str]] = None, **passed_through: Any
     ) -> Tuple[Optional[requests.Response], Optional[Mapping[str, Any]]]:
         if start_date is None:
             start_date = (datetime.now() - timedelta(days=30)).strftime('%Y-%m-%d')
@@ -1770,6 +1805,7 @@ class IntercomConversations(AnecdoteConnection):
             }
         }
 
+        self.pass_through(source_configuration, passed_through)
         return self.connect(workspace_id, customer_name, ind, source_configuration, streams_configuration)
 
     def disable(self, workspace_id: str, customer_name: str, ind: int) -> \
@@ -1898,7 +1934,7 @@ class Kustomer(AnecdoteConnection):
 
     def enable(
             self, workspace_id: str, customer_name: str, ind: int, api_token: str,
-            start_date: Optional[str] = None
+            start_date: Optional[str] = None, **passed_through: Any
     ) -> Tuple[Optional[requests.Response], Optional[Mapping[str, Any]]]:
         if start_date is None:
             start_date = '2022-01-01T00:00:00Z'
@@ -1916,6 +1952,7 @@ class Kustomer(AnecdoteConnection):
                 'destinationSyncMode': 'append',
             }
         }
+        self.pass_through(source_configuration, passed_through)
         return self.connect(workspace_id, customer_name, ind, source_configuration, streams_configuration)
 
     def disable(self, workspace_id: str, customer_name: str, ind: int) -> \
@@ -1953,7 +1990,8 @@ class LinkedInPosts(AnecdoteConnection):
             target_posted_limit: Optional[str] = None, include_reposts: Optional[bool] = None,
             include_quote_posts: Optional[bool] = None, collect_comments: Optional[bool] = None,
             comments_start_date: Optional[str] = None, comments_max_per_post: Optional[int] = None,
-            comments_posted_limit: Optional[str] = None, comments_include_replies: Optional[bool] = None
+            comments_posted_limit: Optional[str] = None, comments_include_replies: Optional[bool] = None,
+            **passed_through: Any
     ) -> Tuple[Optional[requests.Response], Optional[Mapping[str, Any]]]:
         if start_date is None:
             start_date = '2022-01-01'
@@ -2002,6 +2040,7 @@ class LinkedInPosts(AnecdoteConnection):
                 'destinationSyncMode': 'append',
             },
         }
+        self.pass_through(source_configuration, passed_through)
         return self.connect(workspace_id, customer_name, ind, source_configuration, streams_configuration)
 
     def disable(self, workspace_id: str, customer_name: str, ind: int) -> \
@@ -2029,7 +2068,7 @@ class HackerNews(AnecdoteConnection):
 
     def enable(
             self, workspace_id: str, customer_name: str, ind: int, queries: List[str], apify_token: str,
-            start_date: Optional[str] = None
+            start_date: Optional[str] = None, **passed_through: Any
     ) -> Tuple[Optional[requests.Response], Optional[Mapping[str, Any]]]:
         if start_date is None:
             start_date = '2022-01-01'
@@ -2046,6 +2085,7 @@ class HackerNews(AnecdoteConnection):
                 'destinationSyncMode': 'append',
             }
         }
+        self.pass_through(source_configuration, passed_through)
         return self.connect(workspace_id, customer_name, ind, source_configuration, streams_configuration)
 
     def disable(self, workspace_id: str, customer_name: str, ind: int) -> \
@@ -2076,7 +2116,7 @@ class Substack(AnecdoteConnection):
             start_date: Optional[str] = None, end_date: Optional[str] = None,
             max_posts_per_newsletter: Optional[int] = None, only_free: Optional[bool] = None,
             content_type: Optional[str] = None, include_comments: Optional[bool] = None,
-            apify_memory_mbytes: Optional[int] = None
+            apify_memory_mbytes: Optional[int] = None, **passed_through: Any
     ) -> Tuple[Optional[requests.Response], Optional[Mapping[str, Any]]]:
         if start_date is None:
             start_date = '2022-01-01'
@@ -2103,6 +2143,7 @@ class Substack(AnecdoteConnection):
                 'destinationSyncMode': 'append',
             }
         }
+        self.pass_through(source_configuration, passed_through)
         return self.connect(workspace_id, customer_name, ind, source_configuration, streams_configuration)
 
     def disable(self, workspace_id: str, customer_name: str, ind: int) -> \
@@ -2132,7 +2173,7 @@ class YoutubeComments(AnecdoteConnection):
             self, workspace_id: str, customer_name: str, ind: int, start_urls: List[str], apify_token: str,
             start_date: Optional[str] = None, max_videos_per_channel: Optional[int] = None,
             max_comments_per_video: Optional[int] = None, include_user_details: Optional[bool] = None,
-            lookback_days: Optional[int] = None
+            lookback_days: Optional[int] = None, **passed_through: Any
     ) -> Tuple[Optional[requests.Response], Optional[Mapping[str, Any]]]:
         if start_date is None:
             start_date = '2022-01-01'
@@ -2157,6 +2198,7 @@ class YoutubeComments(AnecdoteConnection):
                 'destinationSyncMode': 'append',
             }
         }
+        self.pass_through(source_configuration, passed_through)
         return self.connect(workspace_id, customer_name, ind, source_configuration, streams_configuration)
 
     def disable(self, workspace_id: str, customer_name: str, ind: int) -> \
@@ -2183,7 +2225,7 @@ class Pendo(AnecdoteConnection):
         )
 
     def enable(
-            self, workspace_id: str, customer_name: str, ind: int, api_key: str
+            self, workspace_id: str, customer_name: str, ind: int, api_key: str, **passed_through: Any
     ) -> Tuple[Optional[requests.Response], Optional[Mapping[str, Any]]]:
         source_configuration = {
             'api_key': api_key
@@ -2196,6 +2238,7 @@ class Pendo(AnecdoteConnection):
             }
         }
 
+        self.pass_through(source_configuration, passed_through)
         return self.connect(workspace_id, customer_name, ind, source_configuration, streams_configuration)
 
     def disable(self, workspace_id: str, customer_name: str, ind: int) -> \
@@ -2223,7 +2266,7 @@ class Reddit(AnecdoteConnection):
 
     def enable(
             self, workspace_id: str, customer_name: str, ind: int, urls: List[str], apify_token: str,
-            start_date: Optional[str] = None
+            start_date: Optional[str] = None, **passed_through: Any
     ) -> Tuple[Optional[requests.Response], Optional[Mapping[str, Any]]]:
         if start_date is None:
             start_date = '2022-01-01'
@@ -2240,6 +2283,7 @@ class Reddit(AnecdoteConnection):
                 'destinationSyncMode': 'append',
             }
         }
+        self.pass_through(source_configuration, passed_through)
         return self.connect(workspace_id, customer_name, ind, source_configuration, streams_configuration)
 
     def disable(self, workspace_id: str, customer_name: str, ind: int) -> \
@@ -2267,7 +2311,7 @@ class RedditApi(AnecdoteConnection):
     def enable(
             self, workspace_id: str, customer_name: str, ind: int, subreddits: List[str], client_id: str,
             client_secret: str, username: str, password: str,
-            start_date: Optional[str] = None
+            start_date: Optional[str] = None, **passed_through: Any
     ) -> Tuple[Optional[requests.Response], Optional[Mapping[str, Any]]]:
         if start_date is None:
             start_date = '2022-01-01'
@@ -2293,6 +2337,7 @@ class RedditApi(AnecdoteConnection):
                 'destinationSyncMode': 'append',
             }
         }
+        self.pass_through(source_configuration, passed_through)
         return self.connect(workspace_id, customer_name, ind, source_configuration, streams_configuration)
 
     def disable(self, workspace_id: str, customer_name: str, ind: int) -> \
@@ -2320,7 +2365,7 @@ class Discourse(AnecdoteConnection):
 
     def enable(
             self, workspace_id: str, customer_name: str, ind: int, base_url: str,
-            start_date: Optional[str] = None
+            start_date: Optional[str] = None, **passed_through: Any
     ) -> Tuple[Optional[requests.Response], Optional[Mapping[str, Any]]]:
         if start_date is None:
             start_date = (datetime.today() - timedelta(days=180)).strftime('%Y-%m-%dT%H:%M:%SZ')
@@ -2354,6 +2399,7 @@ class Discourse(AnecdoteConnection):
                 'destinationSyncMode': 'overwrite',
             }
         }
+        self.pass_through(source_configuration, passed_through)
         return self.connect(workspace_id, customer_name, ind, source_configuration, streams_configuration)
 
     def disable(self, workspace_id: str, customer_name: str, ind: int) -> \
@@ -2382,7 +2428,7 @@ class SendBird(AnecdoteConnection):
     def enable(
             self, workspace_id: str, customer_name: str, ind: int, application_id: str, token: str,
             start_date: Optional[str] = None,
-            timeout_milliseconds: Optional[int] = None
+            timeout_milliseconds: Optional[int] = None, **passed_through: Any
     ) -> Tuple[Optional[requests.Response], Optional[Mapping[str, Any]]]:
         if start_date is None:
             sendbird_start_date = datetime.now() - timedelta(days=30)
@@ -2402,6 +2448,7 @@ class SendBird(AnecdoteConnection):
                 'destinationSyncMode': 'append',
             }
         }
+        self.pass_through(source_configuration, passed_through)
         return self.connect(workspace_id, customer_name, ind, source_configuration, streams_configuration)
 
     def disable(self, workspace_id: str, customer_name: str, ind: int) -> \
@@ -2571,7 +2618,7 @@ class SteamReviews(AnecdoteConnection):
 
     def enable(
             self, workspace_id: str, customer_name: str, ind: int, app_ids: List[str], apify_token: str,
-            start_date: Optional[str] = None
+            start_date: Optional[str] = None, **passed_through: Any
     ) -> Tuple[Optional[requests.Response], Optional[Mapping[str, Any]]]:
         if start_date is None:
             start_date = '2022-01-01'
@@ -2588,6 +2635,7 @@ class SteamReviews(AnecdoteConnection):
                 'destinationSyncMode': 'append',
             }
         }
+        self.pass_through(source_configuration, passed_through)
         return self.connect(workspace_id, customer_name, ind, source_configuration, streams_configuration)
 
     def disable(self, workspace_id: str, customer_name: str, ind: int) -> \
@@ -2617,7 +2665,7 @@ class SurveyMonkey(AnecdoteConnection):
             self, workspace_id: str, customer_name: str, ind: int,
             access_token: str, client_id: Optional[str] = None, client_secret: Optional[str] = None,
             survey_ids: Optional[List[str]] = None, origin: Optional[str] = None,
-            start_date: Optional[str] = None
+            start_date: Optional[str] = None, **passed_through: Any
     ) -> Tuple[Optional[requests.Response], Optional[Mapping[str, Any]]]:
         if start_date is None:
             start_date = '2022-01-01'
@@ -2667,6 +2715,7 @@ class SurveyMonkey(AnecdoteConnection):
                 'destinationSyncMode': 'overwrite',
             }
         }
+        self.pass_through(source_configuration, passed_through)
         return self.connect(workspace_id, customer_name, ind, source_configuration, streams_configuration)
 
     def disable(self, workspace_id: str, customer_name: str, ind: int) -> \
@@ -2694,7 +2743,7 @@ class SurveySparrow(AnecdoteConnection):
 
     def enable(
             self, workspace_id: str, customer_name: str, ind: int, access_token: str,
-            survey_ids: Optional[List[str]] = None,
+            survey_ids: Optional[List[str]] = None, **passed_through: Any
     ) -> Tuple[Optional[requests.Response], Optional[Mapping[str, Any]]]:
         source_configuration = {
             'region': 'https://api.surveysparrow.com/v3',
@@ -2708,6 +2757,7 @@ class SurveySparrow(AnecdoteConnection):
                 'destinationSyncMode': 'append',
             }
         }
+        self.pass_through(source_configuration, passed_through)
         return self.connect(workspace_id, customer_name, ind, source_configuration, streams_configuration)
 
     def disable(self, workspace_id: str, customer_name: str, ind: int) -> \
@@ -2735,7 +2785,7 @@ class Tiktok(AnecdoteConnection):
     def enable(
             self, workspace_id: str, customer_name: str, ind: int,
             apify_token: str, profiles: List[str],
-            start_date: Optional[str] = None, collect_comments: Optional[bool] = None
+            start_date: Optional[str] = None, collect_comments: Optional[bool] = None, **passed_through: Any
     ) -> Tuple[Optional[requests.Response], Optional[Mapping[str, Any]]]:
         if start_date is None:
             start_date = (datetime.today() - timedelta(days=6)).strftime('%Y-%m-%d')
@@ -2756,6 +2806,7 @@ class Tiktok(AnecdoteConnection):
             }
         }
 
+        self.pass_through(source_configuration, passed_through)
         return self.connect(workspace_id, customer_name, ind, source_configuration, streams_configuration)
 
     def disable(self, workspace_id: str, customer_name: str, ind: int) -> \
@@ -2790,7 +2841,7 @@ class TiktokSearch(AnecdoteConnection):
             search_date_posted: Optional[str] = None,
             scrape_comments: Optional[bool] = None,
             max_comments_per_post: Optional[int] = None,
-            max_replies_per_comment: Optional[int] = None,
+            max_replies_per_comment: Optional[int] = None, **passed_through: Any
     ) -> Tuple[Optional[requests.Response], Optional[Mapping[str, Any]]]:
         source_configuration = {
             'apify_token': apify_token,
@@ -2819,6 +2870,7 @@ class TiktokSearch(AnecdoteConnection):
             }
         }
 
+        self.pass_through(source_configuration, passed_through)
         return self.connect(workspace_id, customer_name, ind, source_configuration, streams_configuration)
 
     def disable(self, workspace_id: str, customer_name: str, ind: int) -> \
@@ -2850,7 +2902,7 @@ class TripadvisorReviews(AnecdoteConnection):
     def enable(
             self, workspace_id: str, customer_name: str, ind: int, start_urls: List[str], apify_token: str,
             start_date: Optional[str] = None, lookback_days: Optional[int] = None,
-            urls_per_run: Optional[int] = None, parallel_runs: Optional[int] = None
+            urls_per_run: Optional[int] = None, parallel_runs: Optional[int] = None, **passed_through: Any
     ) -> Tuple[Optional[requests.Response], Optional[Mapping[str, Any]]]:
         if start_date is None:
             start_date = '2022-01-01'
@@ -2876,6 +2928,7 @@ class TripadvisorReviews(AnecdoteConnection):
                 'destinationSyncMode': 'append',
             }
         }
+        self.pass_through(source_configuration, passed_through)
         return self.connect(workspace_id, customer_name, ind, source_configuration, streams_configuration)
 
     def disable(self, workspace_id: str, customer_name: str, ind: int) -> \
@@ -2910,7 +2963,7 @@ class TripComReviews(AnecdoteConnection):
             self, workspace_id: str, customer_name: str, ind: int, hotel_urls: List[str], apify_token: str,
             start_date: Optional[str] = None, max_reviews: Optional[int] = None,
             lookback_days: Optional[int] = None, parallel_runs: Optional[int] = None,
-            sort_by: Optional[str] = None
+            sort_by: Optional[str] = None, **passed_through: Any
     ) -> Tuple[Optional[requests.Response], Optional[Mapping[str, Any]]]:
         if start_date is None:
             start_date = '2022-01-01'
@@ -2938,6 +2991,7 @@ class TripComReviews(AnecdoteConnection):
                 'destinationSyncMode': 'append',
             }
         }
+        self.pass_through(source_configuration, passed_through)
         return self.connect(workspace_id, customer_name, ind, source_configuration, streams_configuration)
 
     def disable(self, workspace_id: str, customer_name: str, ind: int) -> \
@@ -2967,7 +3021,7 @@ class TrustpilotScraper(AnecdoteConnection):
             self, workspace_id: str, customer_name: str, ind: int, apify_token: str, app_name: str,
             start_date: Optional[str] = None,
             timeout_milliseconds: Optional[int] = None,
-            reply_lookback_days: Optional[int] = None
+            reply_lookback_days: Optional[int] = None, **passed_through: Any
     ) -> Tuple[Optional[requests.Response], Optional[Mapping[str, Any]]]:
         if start_date is None:
             start_date = '2022-01-01'
@@ -2992,6 +3046,7 @@ class TrustpilotScraper(AnecdoteConnection):
             }
         }
 
+        self.pass_through(source_configuration, passed_through)
         return self.connect(workspace_id, customer_name, ind, source_configuration, streams_configuration)
 
     def disable(self, workspace_id: str, customer_name: str, ind: int) -> \
@@ -3025,7 +3080,7 @@ class TwitterMentions(AnecdoteConnection):
             streamer_api_url: Optional[str] = None,
             search_endpoint: Optional[str] = None,
             max_tweets_per_request: Optional[int] = None,
-            max_lookback_days: Optional[int] = None
+            max_lookback_days: Optional[int] = None, **passed_through: Any
     ) -> Tuple[Optional[requests.Response], Optional[Mapping[str, Any]]]:
         if start_date is None:
             start_date = (datetime.today() - timedelta(days=6)).strftime('%Y-%m-%d')
@@ -3054,6 +3109,7 @@ class TwitterMentions(AnecdoteConnection):
             }
         }
 
+        self.pass_through(source_configuration, passed_through)
         return self.connect(workspace_id, customer_name, ind, source_configuration, streams_configuration)
 
     def disable(self, workspace_id: str, customer_name: str, ind: int) -> \
@@ -3083,7 +3139,7 @@ class TwitterTweets(AnecdoteConnection):
     def enable(
             self, workspace_id: str, customer_name: str, ind: int, apify_api_token: str, search_query: str,
             start_date: Optional[str] = None,
-            timeout_milliseconds: Optional[int] = None
+            timeout_milliseconds: Optional[int] = None, **passed_through: Any
     ) -> Tuple[Optional[requests.Response], Optional[Mapping[str, Any]]]:
         if start_date is None:
             start_date = (datetime.today() - timedelta(days=6)).strftime('%Y-%m-%d')
@@ -3101,6 +3157,7 @@ class TwitterTweets(AnecdoteConnection):
             }
         }
 
+        self.pass_through(source_configuration, passed_through)
         return self.connect(workspace_id, customer_name, ind, source_configuration, streams_configuration)
 
     def disable(self, workspace_id: str, customer_name: str, ind: int) -> \
@@ -3131,7 +3188,7 @@ class Typeform(AnecdoteConnection):
 
     def enable(
             self, workspace_id: str, customer_name: str, ind: int, access_token: str,
-            start_date: Optional[str] = None,
+            start_date: Optional[str] = None, **passed_through: Any
     ) -> Tuple[Optional[requests.Response], Optional[Mapping[str, Any]]]:
         if start_date is None:
             start_date = '2022-01-01'
@@ -3148,6 +3205,7 @@ class Typeform(AnecdoteConnection):
                 'destinationSyncMode': 'append',
             }
         }
+        self.pass_through(source_configuration, passed_through)
         return self.connect(workspace_id, customer_name, ind, source_configuration, streams_configuration)
 
     def disable(self, workspace_id: str, customer_name: str, ind: int) -> \
@@ -3184,7 +3242,7 @@ class ZendeskConversations(AnecdoteConnection):
             ticket_sync_mode: Optional[str] = None, max_rate_limit_share: Optional[float] = None,
             fallback_rate_limit_per_minute: Optional[int] = None, comments_concurrency: Optional[int] = None,
             archived_backfill: Optional[bool] = None, head_refresh_minutes: Optional[int] = None,
-            webhook: Optional[str] = None
+            webhook: Optional[str] = None, **passed_through: Any
     ) -> Tuple[Optional[requests.Response], Optional[Mapping[str, Any]]]:
         if start_date is None:
             start_date = (datetime.today() - timedelta(days=6)).strftime('%Y-%m-%dT%H:%M:%SZ')
@@ -3236,6 +3294,7 @@ class ZendeskConversations(AnecdoteConnection):
             }
         }
 
+        self.pass_through(source_configuration, passed_through)
         return self.connect(workspace_id, customer_name, ind, source_configuration, streams_configuration)
 
     def disable(self, workspace_id: str, customer_name: str, ind: int) -> \
@@ -3313,7 +3372,7 @@ class ZendeskSupport(AnecdoteConnection):
 
     def enable(
             self, workspace_id: str, customer_name: str, ind: int, subdomain: str, credentials: Mapping[str, Any],
-            start_date: Optional[str] = None,
+            start_date: Optional[str] = None, **passed_through: Any
     ) -> Tuple[Optional[requests.Response], Optional[Mapping[str, Any]]]:
         if start_date is None:
             start_date = (datetime.now() - timedelta(days=30)).strftime('%Y-%m-%d')
@@ -3355,6 +3414,7 @@ class ZendeskSupport(AnecdoteConnection):
             }
         }
 
+        self.pass_through(source_configuration, passed_through)
         return self.connect(workspace_id, customer_name, ind, source_configuration, streams_configuration)
 
     def disable(self, workspace_id: str, customer_name: str, ind: int) -> \
